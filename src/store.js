@@ -3,17 +3,11 @@ import { mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import { createInitialState, validateState } from "../public/core.js";
+import { registrationFields } from "./account-fields.js";
+import { HttpError } from "./http-error.js";
 
-export class HttpError extends Error {
-  constructor(status, code, message, extra = {}) {
-    super(message);
-    Object.assign(this, { status, code, extra });
-  }
-}
+export { HttpError } from "./http-error.js";
 const digest = value => createHash("sha256").update(value).digest("hex");
-const passwordValid = value => typeof value === "string" && value.length >= 10 && value.length <= 128;
-const accountValid = value => /^[a-zA-Z0-9_-]{3,32}$/.test(value);
-const emailValid = value => typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 export class WorkspaceStore {
   constructor(directory) {
@@ -67,19 +61,15 @@ export class WorkspaceStore {
     return row?.username === "admin" && !row.email ? "admin" : "";
   }
   publicUser(row) { return row ? { id: row.id, account: row.username, email: row.email, legacy: row.id === this.legacyId() } : null; }
-  register({ account, email, password }, allowEmptyEmail = false) {
-    account = typeof account === "string" ? account.trim() : "";
-    email = typeof email === "string" ? email.trim().toLowerCase() : "";
-    if (!accountValid(account)) throw new HttpError(400, "invalid_account", "账号需为 3–32 位字母、数字、下划线或短横线。");
-    if (!emailValid(email) && !(allowEmptyEmail && !email)) throw new HttpError(400, "invalid_email", "请输入有效的邮箱地址。");
-    if (!passwordValid(password)) throw new HttpError(400, "invalid_password", "密码需要 10–128 个字符。");
+  register(input, allowEmptyEmail = false) {
+    const { account, email, password } = registrationFields(input, allowEmptyEmail);
     const salt = randomBytes(16).toString("hex");
     const hash = scryptSync(password, salt, 64).toString("hex");
     try {
       return this.transaction(() => {
         const first = !this.hasOwner();
         const now = new Date().toISOString();
-        const result = this.db.prepare("INSERT INTO users (username,email,salt,hash,created_at) VALUES (?,?,?,?,?)").run(account, email || null, salt, hash, now);
+        const result = this.db.prepare("INSERT INTO users (username,email,salt,hash,created_at) VALUES (?,?,?,?,?)").run(account, email, salt, hash, now);
         const id = Number(result.lastInsertRowid);
         const initial = first ? this.db.prepare("SELECT body,revision,updated_at FROM workspace WHERE id=1").get() : { body: JSON.stringify(createInitialState()), revision: 0, updated_at: now };
         this.db.prepare("INSERT INTO user_workspaces VALUES (?,?,?,?)").run(id, initial.body, initial.revision, initial.updated_at);

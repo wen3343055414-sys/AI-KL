@@ -10,7 +10,12 @@
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "build": "node scripts/build.mjs",
+    "build:sites": "node scripts/build-sites.mjs",
     "test": "node --test",
     "start:admin": "node --env-file-if-exists=.env admin/src/server.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0"
   }
 }

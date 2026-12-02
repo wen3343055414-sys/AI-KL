@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { WorkspaceStore } from "./store.js";
 import { createApi } from "./api.js";
 import { ModelClient } from "./model-client.js";
+import { webAssets } from "./web-assets.js";
 
 process.umask(0o077);
 const store = new WorkspaceStore(process.env.DATA_DIR || "./data");
@@ -15,18 +16,6 @@ if (!host.trim() || !/^\d+$/.test(portValue) || Number(portValue) > 65535) {
   console.error("配置错误：HOST 不能为空；PORT 必须为 0–65535 的整数。");
   process.exit(1);
 }
-
-// 只暴露明确列出的资源，避免将源码或 .env 作为静态文件公开。
-const assets = new Map([
-  ["/", ["index.html", "text/html; charset=utf-8"]],
-  ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
-  ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
-  ["/core.js", ["core.js", "text/javascript; charset=utf-8"]],
-  ["/sync.js", ["sync.js", "text/javascript; charset=utf-8"]],
-  ["/auth.js", ["auth.js", "text/javascript; charset=utf-8"]],
-  ["/auth.css", ["auth.css", "text/css; charset=utf-8"]],
-  ["/favicon.svg", ["favicon.svg", "image/svg+xml"]],
-]);
 
 const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -54,7 +43,7 @@ const server = createServer(async (req, res) => {
     res.setHeader("Allow", "GET, HEAD");
     return json(405, { error: "Method not allowed" });
   }
-  const asset = assets.get(pathname);
+  const asset = webAssets.get(pathname);
   if (!asset) return json(404, { error: "Not found" });
   try {
     const body = await readFile(
