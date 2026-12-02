@@ -44,3 +44,9 @@ node --env-file-if-exists=.env src/backup.mjs
 工作空间 JSON 导入导出保留。单次工作空间请求限制 16 MB；TXT、Markdown、CSV、JSON 支持 UTF-8 正文，每个文件不超过 1 MB，正文总量不超过 150 万字符；其他文件只保留信息。不要把数据库、凭据、上传内容或真实运行配置提交到公开仓库。
 
 SQLite 完整模式需要持久磁盘和长运行进程；不提供多副本共享数据库或函数运行时适配。纯静态环境仅交付 `npm run build` 的 `dist/`。
+
+## Sites 上的账号与工作空间
+
+Sites 可通过 Worker 和 D1 运行工作台账号、会话与数据同步。使用现有站点的 `.openai/hosting.json`，保留 `project_id`，移除 `static` 并将 `d1` 设为 `"DB"`。运行 `npm ci` 和 `npm run build:sites` 后，通过 Sites 发布 `dist/`。发布会应用 `src/sites/migrations/` 中随产物打包的数据库迁移。
+
+首次部署的 D1 从空库开始。账号和工作空间存储在各自运行环境的数据库中，旧数据迁移需要原库或一致性备份。完整模型连接与独立管理端仍使用上文的 Node.js 运行方式。
